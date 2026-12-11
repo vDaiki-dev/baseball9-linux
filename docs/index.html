@@ -1,0 +1,456 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BASEBALL 9 — Linux Edition</title>
+<meta name="description" content="A native Linux fan port of BASEBALL 9 by Playus Soft. C++17 + SDL2, original sprites, UI, font and audio, keyboard and mouse, AppImage.">
+<meta name="theme-color" content="#080c15">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚾</text></svg>">
+<style>
+  :root {
+    --bg: #070b13;
+    --bg-2: #0b1220;
+    --panel: #101a2c;
+    --line: #22314a;
+    --ink: #eef3fb;
+    --muted: #9fb0c8;
+    --red: #e23b3f;
+    --red-dark: #99232a;
+    --gold: #f5c451;
+    --blue: #4d8fe0;
+    --radius: 16px;
+    --wrap: 1140px;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  img { max-width: 100%; display: block; }
+  a { color: inherit; }
+  .wrap { width: min(var(--wrap), calc(100% - 40px)); margin: 0 auto; }
+
+  /* ---------- nav ---------- */
+  .nav {
+    position: fixed; inset: 0 0 auto 0; z-index: 50;
+    background: rgba(7, 11, 19, .82);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid rgba(255,255,255,.06);
+  }
+  .nav .wrap { display: flex; align-items: center; justify-content: space-between; height: 62px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 900; letter-spacing: .06em; text-transform: uppercase; font-size: 15px; text-decoration: none; }
+  .brand .ball {
+    width: 26px; height: 26px; border-radius: 50%;
+    background: radial-gradient(circle at 32% 28%, #fff 0 28%, #f2ead9 29% 100%);
+    box-shadow: inset -4px -6px 10px rgba(0,0,0,.25), 0 0 0 1px rgba(0,0,0,.4);
+    position: relative; flex: none;
+  }
+  .brand .ball::before, .brand .ball::after {
+    content: ""; position: absolute; top: 2px; bottom: 2px; width: 8px;
+    border: 2px solid var(--red); border-radius: 50%;
+  }
+  .brand .ball::before { left: -2px; border-right-color: transparent; }
+  .brand .ball::after { right: -2px; border-left-color: transparent; }
+  .nav-links { display: flex; gap: 22px; align-items: center; }
+  .nav-links a { color: var(--muted); text-decoration: none; font-size: 14px; font-weight: 600; }
+  .nav-links a:hover { color: var(--ink); }
+  .nav-links .gh { color: var(--ink); border: 1px solid var(--line); padding: 7px 14px; border-radius: 9px; }
+  .nav-links .gh:hover { border-color: var(--gold); color: var(--gold); }
+  @media (max-width: 760px) { .nav-links a:not(.gh) { display: none; } }
+
+  /* ---------- hero ---------- */
+  .hero {
+    position: relative; overflow: hidden;
+    padding: 132px 0 84px;
+    background:
+      linear-gradient(90deg, rgba(7,11,19,.97) 0%, rgba(7,11,19,.9) 38%, rgba(7,11,19,.45) 72%, rgba(7,11,19,.25) 100%),
+      url("title_bg.jpg") center 28% / cover no-repeat;
+    border-bottom: 1px solid var(--line);
+  }
+  .hero::after {
+    content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 160px;
+    background: linear-gradient(180deg, transparent, var(--bg));
+    pointer-events: none;
+  }
+  .hero-grid { position: relative; z-index: 2; display: grid; grid-template-columns: 1.05fr .95fr; gap: 48px; align-items: center; }
+  .kicker {
+    display: inline-flex; align-items: center; gap: 9px;
+    font-size: 12px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase;
+    color: var(--gold); background: rgba(245,196,81,.09);
+    border: 1px solid rgba(245,196,81,.3); border-radius: 999px; padding: 7px 14px;
+  }
+  .kicker .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--red); box-shadow: 0 0 0 3px rgba(226,59,63,.2); }
+  h1 {
+    margin: 22px 0 10px;
+    font-size: clamp(46px, 7vw, 86px);
+    line-height: .94;
+    letter-spacing: -.02em;
+    text-transform: uppercase;
+    font-weight: 900;
+    text-shadow: 0 6px 34px rgba(0,0,0,.55);
+  }
+  h1 .nine { color: var(--red); }
+  .subtitle { font-size: clamp(17px, 2vw, 21px); font-weight: 800; letter-spacing: .13em; text-transform: uppercase; color: var(--gold); margin: 0 0 14px; }
+  .lead { color: var(--muted); font-size: 17px; max-width: 540px; margin: 0 0 28px; }
+  .cta { display: flex; flex-wrap: wrap; gap: 12px; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 10px;
+    padding: 14px 22px; border-radius: 12px;
+    font-weight: 800; font-size: 15px; text-decoration: none;
+    transition: transform .15s ease, box-shadow .15s ease, background .15s ease;
+  }
+  .btn:hover { transform: translateY(-2px); }
+  .btn-primary { background: linear-gradient(180deg, #ef4a4e, var(--red)); color: #fff; box-shadow: 0 12px 30px rgba(226,59,63,.32); }
+  .btn-primary:hover { box-shadow: 0 16px 38px rgba(226,59,63,.42); }
+  .btn-ghost { background: rgba(255,255,255,.05); border: 1px solid var(--line); color: var(--ink); }
+  .btn-ghost:hover { border-color: var(--gold); color: var(--gold); }
+  .hero-note { margin-top: 18px; font-size: 12.5px; color: var(--muted); }
+  .hero-note strong { color: #cdd9ec; font-weight: 700; }
+  .shot-card {
+    position: relative; border-radius: 18px; overflow: hidden;
+    border: 1px solid rgba(255,255,255,.14);
+    box-shadow: 0 30px 80px rgba(0,0,0,.55);
+    transform: rotate(1.4deg);
+    background: #000;
+  }
+  .shot-card img { width: 100%; height: auto; }
+  .shot-card .tag {
+    position: absolute; left: 14px; top: 14px;
+    background: rgba(7,11,19,.8); border: 1px solid rgba(255,255,255,.14);
+    border-radius: 8px; padding: 5px 10px; font-size: 11px; font-weight: 800;
+    letter-spacing: .12em; text-transform: uppercase; color: var(--gold);
+  }
+  @media (max-width: 900px) {
+    .hero { padding-top: 108px; }
+    .hero-grid { grid-template-columns: 1fr; gap: 34px; }
+    .shot-card { transform: none; max-width: 620px; }
+  }
+
+  /* ---------- sections ---------- */
+  section { padding: 84px 0; }
+  .section-head { margin-bottom: 36px; }
+  .eyebrow { font-size: 12px; font-weight: 800; letter-spacing: .18em; text-transform: uppercase; color: var(--red); margin: 0 0 10px; }
+  h2 { font-size: clamp(30px, 4vw, 44px); line-height: 1.08; margin: 0 0 12px; letter-spacing: -.02em; text-transform: uppercase; font-weight: 900; }
+  .section-head p { color: var(--muted); max-width: 660px; margin: 0; font-size: 16.5px; }
+
+  .shots { display: grid; grid-template-columns: 1.15fr .85fr; gap: 22px; }
+  figure { margin: 0; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--line); background: #000; box-shadow: 0 20px 50px rgba(0,0,0,.35); }
+  figure img { width: 100%; aspect-ratio: 16/9; object-fit: cover; }
+  figcaption { padding: 12px 16px; background: var(--panel); font-size: 13px; color: var(--muted); display: flex; justify-content: space-between; gap: 12px; }
+  figcaption b { color: var(--ink); }
+  @media (max-width: 820px) { .shots { grid-template-columns: 1fr; } }
+
+  .features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .card {
+    background: linear-gradient(180deg, var(--panel), #0c1524);
+    border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 26px 24px;
+  }
+  .card .ico {
+    width: 42px; height: 42px; border-radius: 11px; display: grid; place-items: center;
+    background: rgba(226,59,63,.12); border: 1px solid rgba(226,59,63,.35);
+    font-size: 20px; margin-bottom: 16px;
+  }
+  .card h3 { margin: 0 0 8px; font-size: 17px; letter-spacing: .01em; }
+  .card p { margin: 0; color: var(--muted); font-size: 14.5px; }
+  @media (max-width: 900px) { .features { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 600px) { .features { grid-template-columns: 1fr; } }
+
+  .controls-wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; align-items: start; }
+  .table-card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+  table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+  caption { text-align: left; padding: 16px 18px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; font-size: 12px; color: var(--gold); border-bottom: 1px solid var(--line); }
+  th, td { text-align: left; padding: 12px 18px; border-bottom: 1px solid rgba(255,255,255,.05); }
+  th { color: var(--muted); font-weight: 700; font-size: 12.5px; letter-spacing: .06em; text-transform: uppercase; }
+  td:first-child { color: var(--ink); font-weight: 600; }
+  tr:last-child td { border-bottom: 0; }
+  kbd {
+    display: inline-block; padding: 2px 7px; border-radius: 6px;
+    background: #1a2740; border: 1px solid #2d3f5f; border-bottom-width: 2px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12px; color: #dfe9f8; white-space: nowrap;
+  }
+  .build-card { background: linear-gradient(180deg, #0f1a2c, #0a1220); border: 1px solid var(--line); border-radius: var(--radius); padding: 26px; }
+  .build-card h3 { margin: 0 0 6px; font-size: 17px; }
+  .build-card p { color: var(--muted); font-size: 14.5px; margin: 0 0 16px; }
+  pre {
+    margin: 0 0 16px; padding: 16px 18px; overflow-x: auto;
+    background: #060a12; border: 1px solid #1b2940; border-radius: 12px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 13px; line-height: 1.65; color: #cfe0f7;
+  }
+  pre .c { color: #6f85a3; }
+  pre .p { color: var(--gold); }
+  .build-links { display: flex; gap: 16px; flex-wrap: wrap; font-size: 14px; }
+  .build-links a { color: var(--blue); text-decoration: none; }
+  .build-links a:hover { text-decoration: underline; }
+  @media (max-width: 860px) { .controls-wrap { grid-template-columns: 1fr; } }
+
+  .downloads { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .dl {
+    display: flex; flex-direction: column; gap: 6px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 22px; text-decoration: none; transition: border-color .15s ease, transform .15s ease;
+  }
+  .dl:hover { border-color: var(--gold); transform: translateY(-2px); }
+  .dl .os { font-size: 12px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--red); }
+  .dl .name { font-weight: 800; font-size: 16px; }
+  .dl .meta { color: var(--muted); font-size: 13px; }
+  @media (max-width: 800px) { .downloads { grid-template-columns: 1fr; } }
+
+  .disclaimer {
+    border: 1px solid rgba(245,196,81,.28);
+    background: rgba(245,196,81,.06);
+    border-radius: var(--radius);
+    padding: 24px 26px;
+    color: #d9e3f2; font-size: 14px;
+  }
+  .disclaimer strong { color: var(--gold); }
+  .disclaimer p { margin: 0 0 8px; }
+  .disclaimer p:last-child { margin-bottom: 0; }
+
+  footer { border-top: 1px solid var(--line); padding: 34px 0 46px; color: var(--muted); font-size: 13px; }
+  footer .wrap { display: flex; flex-wrap: wrap; gap: 14px 28px; align-items: center; justify-content: space-between; }
+  footer a { color: #c6d4e8; text-decoration: none; }
+  footer a:hover { color: var(--gold); }
+  .foot-links { display: flex; gap: 22px; flex-wrap: wrap; }
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <div class="wrap">
+    <a class="brand" href="#top"><span class="ball" aria-hidden="true"></span> BASEBALL 9 <span style="color:var(--red)">/</span> Linux</a>
+    <div class="nav-links">
+      <a href="#screens">Screenshots</a>
+      <a href="#features">Features</a>
+      <a href="#controls">Controls</a>
+      <a href="#build">Build</a>
+      <a class="gh" href="https://github.com/vDaiki-dev/baseball9-linux">GitHub ↗</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero" id="top">
+  <div class="wrap hero-grid">
+    <div>
+      <span class="kicker"><span class="dot"></span> Native Linux fan port · C++17 + SDL2</span>
+      <h1>Baseball <span class="nine">9</span></h1>
+      <p class="subtitle">Linux Edition</p>
+      <p class="lead">
+        The chibi baseball classic, rebuilt from the ground up for desktop.
+        Original sprites, UI, font and soundtrack from the game, with full
+        keyboard and mouse controls, exhibition games and a home run derby.
+      </p>
+      <div class="cta">
+        <a class="btn btn-primary" href="https://github.com/vDaiki-dev/baseball9-linux/releases/latest/download/BASEBALL-9-Linux-x86_64.AppImage">⬇ Download AppImage</a>
+        <a class="btn btn-ghost" href="https://github.com/vDaiki-dev/baseball9-linux/releases">All releases</a>
+      </div>
+      <p class="hero-note"><strong>Free · non-commercial · educational.</strong> Assets © Playus Soft. No APK is distributed.</p>
+    </div>
+    <div class="shot-card">
+      <span class="tag">In-game</span>
+      <img src="screenshot-game.png" alt="BASEBALL 9 Linux Edition gameplay: batter at the plate with scoreboard and strike zone">
+    </div>
+  </div>
+</header>
+
+<section id="screens">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow">Screenshots</p>
+      <h2>Same look. Bigger screen.</h2>
+      <p>Every visible surface, character pose, panel and sound comes from the original game's assets, re-composited for a 1280×720 desktop layout.</p>
+    </div>
+    <div class="shots">
+      <figure>
+        <img src="screenshot-title.png" alt="Title screen with the original BASEBALL 9 key art and menu">
+        <figcaption><span><b>Title &amp; menus</b> — original key art, Roboto UI font</span><span>1280×720</span></figcaption>
+      </figure>
+      <figure>
+        <img src="screenshot-game.png" alt="Exhibition gameplay with strike zone, reticle, scoreboard and base runners">
+        <figcaption><span><b>Exhibition</b> — bat, pitch, run the bases</span><span>F11 fullscreen</span></figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section id="features" style="background:linear-gradient(180deg, transparent, #0a1120 18%, #0a1120 82%, transparent);">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow">What's inside</p>
+      <h2>A real desktop port</h2>
+      <p>Not an emulator and not a launcher: the gameplay is written natively in C++ and rendered directly with SDL2.</p>
+    </div>
+    <div class="features">
+      <div class="card">
+        <div class="ico">🧢</div>
+        <h3>Original art, reused</h3>
+        <p>Pose sprites, team logos, HUD panels, scoreboard, strike zone, cursors and the baseball texture are the game's own PNG assets.</p>
+      </div>
+      <div class="card">
+        <div class="ico">⚾</div>
+        <h3>Batting &amp; pitching</h3>
+        <p>Timing and aim decide contact, power swings chase home runs, and the bottom half lets you pick pitch type and location.</p>
+      </div>
+      <div class="card">
+        <div class="ico">🏟️</div>
+        <h3>Exhibition + derby</h3>
+        <p>Three-inning exhibition with balls, strikes, outs, walks and base runners, plus a ten-swing home run derby.</p>
+      </div>
+      <div class="card">
+        <div class="ico">🎵</div>
+        <h3>Original soundtrack</h3>
+        <p>Lobby, opening, home-run, win, lose, inning-change and pause music, with throwing, swing, hit, catch and crowd SFX.</p>
+      </div>
+      <div class="card">
+        <div class="ico">⌨️</div>
+        <h3>Keyboard + mouse</h3>
+        <p>Aim with the mouse or arrow keys, swing with Space or click, pitch with 1–4. F11 toggles fullscreen at any time.</p>
+      </div>
+      <div class="card">
+        <div class="ico">🐧</div>
+        <h3>Native Linux build</h3>
+        <p>Single C++17 binary, SDL2 only. Ships as a portable AppImage with SDL2 bundled and as a plain tar.gz.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="controls">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow">Controls</p>
+      <h2>Pick up and play</h2>
+      <p>One reticle, two buttons. Hold Shift (or right-click) for a power swing when you need the fences.</p>
+    </div>
+    <div class="controls-wrap">
+      <div class="table-card">
+        <table>
+          <caption>Batting</caption>
+          <tbody>
+            <tr><th>Action</th><th>Input</th></tr>
+            <tr><td>Aim reticle</td><td>Mouse / <kbd>←</kbd> <kbd>↑</kbd> <kbd>↓</kbd> <kbd>→</kbd></td></tr>
+            <tr><td>Swing</td><td><kbd>Space</kbd> / left click</td></tr>
+            <tr><td>Power swing</td><td><kbd>Shift</kbd>+<kbd>Space</kbd> / right click</td></tr>
+            <tr><td>Pause</td><td><kbd>P</kbd> / <kbd>Esc</kbd></td></tr>
+            <tr><td>Fullscreen</td><td><kbd>F11</kbd></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="table-card">
+        <table>
+          <caption>Pitching</caption>
+          <tbody>
+            <tr><th>Action</th><th>Input</th></tr>
+            <tr><td>Aim pitch</td><td>Mouse / arrow keys</td></tr>
+            <tr><td>Pitch type</td><td><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd></td></tr>
+            <tr><td>Throw</td><td><kbd>Space</kbd> / left click</td></tr>
+            <tr><td>Menu</td><td><kbd>Enter</kbd> / click</td></tr>
+            <tr><td>Back</td><td><kbd>Esc</kbd></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="download">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow">Download</p>
+      <h2>Get the game</h2>
+      <p>Built from source by CI for every tagged release. Linux builds are produced on Ubuntu; Windows builds use MSYS2/MinGW. Android is intentionally not built.</p>
+    </div>
+    <div class="downloads">
+      <a class="dl" href="https://github.com/vDaiki-dev/baseball9-linux/releases/latest/download/BASEBALL-9-Linux-x86_64.AppImage">
+        <span class="os">Linux · recommended</span>
+        <span class="name">AppImage · x86_64</span>
+        <span class="meta">chmod +x and run. SDL2 bundled.</span>
+      </a>
+      <a class="dl" href="https://github.com/vDaiki-dev/baseball9-linux/releases/latest/download/BASEBALL-9-Linux-x86_64.tar.gz">
+        <span class="os">Linux · portable</span>
+        <span class="name">tar.gz · x86_64</span>
+        <span class="meta">Binary + assets, no installer.</span>
+      </a>
+      <a class="dl" href="https://github.com/vDaiki-dev/baseball9-linux/releases/latest/download/BASEBALL-9-Windows-x86_64.zip">
+        <span class="os">Windows · experimental</span>
+        <span class="name">zip · x86_64</span>
+        <span class="meta">Built with MinGW; SDL2 DLLs included.</span>
+      </a>
+    </div>
+  </div>
+</section>
+
+<section id="build" style="background:linear-gradient(180deg, transparent, #0a1120 18%, #0a1120 82%, transparent);">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow">Source</p>
+      <h2>Build it yourself</h2>
+      <p>The whole port is a small C++17 codebase: one asset/audio/font layer, one state machine, one gameplay file.</p>
+    </div>
+    <div class="controls-wrap">
+      <div class="build-card">
+        <h3>Linux</h3>
+        <p>Requires a C++17 compiler, make and SDL2 headers.</p>
+        <pre><span class="c"># Debian / Ubuntu</span>
+sudo apt install build-essential libsdl2-dev
+
+<span class="c"># build and run</span>
+make -j2
+./build/baseball9
+
+<span class="c"># headless check</span>
+make selftest</pre>
+        <div class="build-links">
+          <a href="https://github.com/vDaiki-dev/baseball9-linux">Browse the source ↗</a>
+          <a href="https://github.com/vDaiki-dev/baseball9-linux/blob/main/README.md">README ↗</a>
+        </div>
+      </div>
+      <div class="build-card">
+        <h3>Package</h3>
+        <p>Produce the same artifacts the release uses.</p>
+        <pre><span class="c"># AppImage + portable tar.gz</span>
+make appimage
+
+<span class="c"># output</span>
+dist/BASEBALL-9-Linux-x86_64.AppImage
+dist/BASEBALL-9-Linux-x86_64.tar.gz</pre>
+        <div class="build-links">
+          <a href="https://github.com/vDaiki-dev/baseball9-linux/blob/main/.github/workflows/release.yml">Release workflow ↗</a>
+          <a href="https://github.com/vDaiki-dev/baseball9-linux/blob/main/LICENSE">MIT license ↗</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section style="padding-top:0;">
+  <div class="wrap">
+    <div class="disclaimer">
+      <p><strong>Fan project disclaimer.</strong> BASEBALL 9 — Linux Edition is a personal, educational, non-commercial fan port made for learning about native game development. It is not affiliated with, endorsed by, or supported by Playus Soft.</p>
+      <p>The original game, its name, artwork, UI, fonts, music and sound effects are the property of Playus Soft and are used here only to recreate the experience on Linux. No APK, store listing or paid content is distributed. If you enjoy this, please support the original game and its developers.</p>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span>BASEBALL 9 — Linux Edition · v1.0.0 · C++17 + SDL2 · assets © Playus Soft</span>
+    <div class="foot-links">
+      <a href="https://github.com/vDaiki-dev/baseball9-linux">GitHub</a>
+      <a href="https://github.com/vDaiki-dev/baseball9-linux/releases">Releases</a>
+      <a href="https://github.com/vDaiki-dev/baseball9-linux/issues">Issues</a>
+      <a href="#top">Back to top ↑</a>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>

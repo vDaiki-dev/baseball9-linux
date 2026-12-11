@@ -1,0 +1,23 @@
+# Build output
+/build/
+/dist/
+/AppDir/
+*.AppImage
+*.o
+*.obj
+
+# Original APK and extracted contents (never committed / never shipped)
+*.apk
+/apk_extracted/
+/apk_extracted*
+
+# Editor / OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+
+# Misc
+compile_commands.json
+/.cache/
